@@ -5,13 +5,19 @@
   const formatInput = document.querySelector('#svg-format');
   const resolutionInput = document.querySelector('#svg-resolution');
   const status = document.querySelector('#svg-status');
-  const submitButton = form.querySelector('button');
+  const submitButton = form.querySelector('button[type="submit"]');
+  const previewPanel = document.querySelector('#svg-preview');
+  const previewImage = document.querySelector('#svg-preview-image');
+  const copyButton = document.querySelector('#svg-copy');
+  const downloadLink = document.querySelector('#svg-download');
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const pixelsPerUnit = { px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
   const canvasLimits = [
     { edge: 8192, pixels: 32 * 1024 * 1024 },
     { edge: 4096, pixels: 16 * 1024 * 1024 },
   ];
+  let preview;
+  let revision = 0;
 
   function decodeSvgSource(source) {
     const quoted = /^(["'])([\s\S]*)\1$/.exec(source);
@@ -125,9 +131,52 @@
     }
   }
 
+  function resetPreview() {
+    revision++;
+    status.textContent = '';
+    if (!preview) return;
+
+    previewPanel.hidden = true;
+    previewImage.removeAttribute('src');
+    downloadLink.removeAttribute('href');
+    URL.revokeObjectURL(preview.url);
+    preview = undefined;
+  }
+
+  async function pngForClipboard({ blob, width, height }) {
+    const image = await createImageBitmap(blob);
+    try {
+      const png = await renderImage(image, 'image/png', { width, height });
+      if (!png) throw new Error('Unable to encode clipboard image');
+      return png;
+    } finally {
+      image.close();
+    }
+  }
+
+  copyButton.addEventListener('click', async () => {
+    const current = preview;
+    if (!current) return;
+
+    copyButton.disabled = true;
+    try {
+      if (!navigator.clipboard?.write || !window.ClipboardItem) {
+        throw new Error('Image clipboard unavailable');
+      }
+      const png = current.blob.type === 'image/png' ? current.blob : pngForClipboard(current);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      if (preview === current) status.textContent = '图片已复制，可以直接粘贴。';
+    } catch {
+      if (preview === current) status.textContent = '未能自动复制，可右键或长按预览图，选择「复制图片」。';
+    } finally {
+      copyButton.disabled = false;
+    }
+  });
+
   fileInput.addEventListener('change', async () => {
     const [file] = fileInput.files;
     if (!file) return;
+    resetPreview();
     sourceInput.value = '';
     status.textContent = '正在读取文件…';
     try {
@@ -144,8 +193,10 @@
 
   sourceInput.addEventListener('input', () => {
     fileInput.value = '';
-    status.textContent = '';
+    resetPreview();
   });
+  formatInput.addEventListener('change', resetPreview);
+  resolutionInput.addEventListener('change', resetPreview);
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -155,6 +206,8 @@
       return;
     }
 
+    resetPreview();
+    const currentRevision = revision;
     const format = formatInput.value;
     const basename = fileInput.files[0]?.name.replace(/\.svg$/i, '') || 'image';
     submitButton.disabled = true;
@@ -162,16 +215,16 @@
     try {
       const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
       const { blob, width, height } = await convert(source, mimeType, Number(resolutionInput.value));
-      const downloadUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = `${basename}.${format}`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 30000);
+      if (currentRevision !== revision) return;
+
+      preview = { blob, width, height, url: URL.createObjectURL(blob) };
+      previewImage.src = preview.url;
+      downloadLink.href = preview.url;
+      downloadLink.download = `${basename}.${format}`;
+      previewPanel.hidden = false;
       status.textContent = `已生成 ${width} × ${height} 像素的 ${format.toUpperCase()} 图片。`;
     } catch (error) {
+      if (currentRevision !== revision) return;
       status.textContent = error instanceof Error && !(error instanceof DOMException)
         ? error.message
         : '无法渲染 SVG，请检查源码后重试。';

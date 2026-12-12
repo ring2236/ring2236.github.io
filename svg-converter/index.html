@@ -35,9 +35,16 @@ permalink: /svg-converter/
         <option value="1">原始尺寸</option>
       </select>
     </div>
-    <button type="submit">转换并下载</button>
+    <button type="submit">生成预览</button>
   </div>
   <p id="svg-status" role="status"></p>
+  <div class="svg-converter-preview" id="svg-preview" hidden>
+    <img id="svg-preview-image" alt="转换结果预览">
+    <div class="svg-converter-actions">
+      <button id="svg-copy" type="button">复制图片</button>
+      <a id="svg-download" download>下载图片</a>
+    </div>
+  </div>
 </form>
 
-<script src="{{ '/js/svg-converter.js' | relative_url }}?v=4" defer></script>
+<script src="{{ '/js/svg-converter.js' | relative_url }}?v=5" defer></script>

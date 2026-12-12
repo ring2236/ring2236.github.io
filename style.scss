@@ -115,6 +115,22 @@ p {
     gap: .75rem;
   }
 
+  .svg-converter-preview {
+    img {
+      display: block;
+      max-width: 100%;
+      max-height: 32rem;
+      margin-bottom: .75rem;
+      border: 1px solid $table-border-color;
+      background: repeating-conic-gradient($background-color 0% 25%, $table-border-color 0% 50%) 0 0 / 16px 16px;
+    }
+
+    .svg-converter-actions {
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+  }
+
   button {
     background: $link-color;
     color: $white;
