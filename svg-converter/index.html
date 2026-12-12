@@ -4,7 +4,7 @@ title: SVG 转图片
 permalink: /svg-converter/
 ---
 
-<p>粘贴 SVG 源码或选择 .svg 文件，再导出 PNG 或 JPG。转换在浏览器本地完成。</p>
+<p>粘贴 SVG 源码、data:image/svg+xml 链接，或选择 .svg 文件。转换在浏览器本地完成。</p>
 
 <noscript><p>请启用 JavaScript 后使用转换工具。</p></noscript>
 
@@ -14,9 +14,9 @@ permalink: /svg-converter/
     <input id="svg-file" type="file" accept=".svg,image/svg+xml">
   </div>
   <div class="svg-converter-field">
-    <label for="svg-source">SVG 源码</label>
+    <label for="svg-source">SVG 源码或链接</label>
     <textarea id="svg-source" rows="8" required spellcheck="false" autocomplete="off"
-      placeholder="&lt;svg …&gt;…&lt;/svg&gt;"></textarea>
+      placeholder="&lt;svg …&gt;…&lt;/svg&gt; 或 data:image/svg+xml,…"></textarea>
   </div>
   <div class="svg-converter-actions">
     <div>

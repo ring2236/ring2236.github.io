@@ -8,8 +8,26 @@
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const pixelsPerUnit = { px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
 
+  function decodeSvgSource(source) {
+    if (!/^data:/i.test(source)) return source;
+
+    const match = /^data:image\/svg\+xml((?:;[^,]*)?),([\s\S]*)$/i.exec(source);
+    if (!match) throw new Error('请粘贴完整的 data:image/svg+xml 链接。');
+
+    const [, parameters, payload] = match;
+    try {
+      const decoded = decodeURIComponent(payload);
+      if (!/;base64$/i.test(parameters)) return decoded;
+
+      const bytes = Uint8Array.from(atob(decoded), character => character.charCodeAt(0));
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+      throw new Error('无法解码 SVG 链接，请检查是否完整复制。');
+    }
+  }
+
   function readSvg(source) {
-    const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
+    const doc = new DOMParser().parseFromString(decodeSvgSource(source), 'image/svg+xml');
     const root = doc.documentElement;
     if (doc.querySelector('parsererror') || root.localName !== 'svg' ||
         (root.namespaceURI && root.namespaceURI !== svgNamespace)) {
@@ -101,7 +119,7 @@
     event.preventDefault();
     const source = sourceInput.value.trim();
     if (!source) {
-      status.textContent = '请粘贴 SVG 源码或选择文件。';
+      status.textContent = '请粘贴 SVG 源码、SVG 链接或选择文件。';
       return;
     }
 
