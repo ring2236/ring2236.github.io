@@ -9,20 +9,22 @@
   const pixelsPerUnit = { px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
 
   function decodeSvgSource(source) {
-    if (!/^data:/i.test(source)) return source;
+    const quoted = /^(["'])([\s\S]*)\1$/.exec(source);
+    const input = quoted ? quoted[2].trim() : source;
+    const isDataUrl = /^data:/i.test(input);
+    if (!isDataUrl && !/^%3c/i.test(input)) return input;
 
-    const match = /^data:image\/svg\+xml((?:;[^,]*)?),([\s\S]*)$/i.exec(source);
-    if (!match) throw new Error('请粘贴完整的 data:image/svg+xml 链接。');
+    const match = /^data:image\/svg\+xml((?:;[^,]*)?),([\s\S]*)$/i.exec(input);
+    if (isDataUrl && !match) throw new Error('请粘贴完整的 data:image/svg+xml 链接。');
 
-    const [, parameters, payload] = match;
     try {
-      const decoded = decodeURIComponent(payload);
-      if (!/;base64$/i.test(parameters)) return decoded;
+      const decoded = decodeURIComponent(match ? match[2] : input);
+      if (!match || !/;base64$/i.test(match[1])) return decoded;
 
       const bytes = Uint8Array.from(atob(decoded), character => character.charCodeAt(0));
       return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
-      throw new Error('无法解码 SVG 链接，请检查是否完整复制。');
+      throw new Error('无法解码 SVG，请检查是否完整复制。');
     }
   }
 
@@ -31,7 +33,7 @@
     const root = doc.documentElement;
     if (doc.querySelector('parsererror') || root.localName !== 'svg' ||
         (root.namespaceURI && root.namespaceURI !== svgNamespace)) {
-      throw new Error('SVG 格式无效，请检查源码或重新选择文件。');
+      throw new Error('SVG 格式无效，请粘贴完整的源码或链接，或重新选择文件。');
     }
 
     const markup = new XMLSerializer().serializeToString(root);
