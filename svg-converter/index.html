@@ -4,18 +4,18 @@ title: SVG 转图片
 permalink: /svg-converter/
 ---
 
-<p>粘贴 SVG 源码、data:image/svg+xml 链接，或选择 .svg 文件。转换在浏览器本地完成。</p>
+<p>粘贴 SVG 源码、data:image/svg+xml 链接，或选择 .svg 文件，页面会自动生成预览。转换在浏览器本地完成。</p>
 
 <noscript><p>请启用 JavaScript 后使用转换工具。</p></noscript>
 
-<form class="svg-converter" id="svg-converter" hidden>
+<div class="svg-converter" id="svg-converter" hidden>
   <div class="svg-converter-field">
     <label for="svg-file">选择 SVG 文件</label>
     <input id="svg-file" type="file" accept=".svg,image/svg+xml">
   </div>
   <div class="svg-converter-field">
     <label for="svg-source">SVG 源码或链接</label>
-    <textarea id="svg-source" rows="8" required spellcheck="false" autocomplete="off"
+    <textarea id="svg-source" rows="8" spellcheck="false" autocomplete="off"
       placeholder="&lt;svg …&gt;…&lt;/svg&gt; 或 data:image/svg+xml,…"></textarea>
   </div>
   <div class="svg-converter-actions">
@@ -35,7 +35,6 @@ permalink: /svg-converter/
         <option value="1">原始尺寸</option>
       </select>
     </div>
-    <button type="submit">生成预览</button>
   </div>
   <p id="svg-status" role="status"></p>
   <div class="svg-converter-preview" id="svg-preview" hidden>
@@ -45,6 +44,6 @@ permalink: /svg-converter/
       <a id="svg-download" download>下载图片</a>
     </div>
   </div>
-</form>
+</div>
 
-<script src="{{ '/js/svg-converter.js' | relative_url }}?v=5" defer></script>
+<script src="{{ '/js/svg-converter.js' | relative_url }}?v=6" defer></script>

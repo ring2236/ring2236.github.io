@@ -1,11 +1,10 @@
 (() => {
-  const form = document.querySelector('#svg-converter');
+  const converter = document.querySelector('#svg-converter');
   const fileInput = document.querySelector('#svg-file');
   const sourceInput = document.querySelector('#svg-source');
   const formatInput = document.querySelector('#svg-format');
   const resolutionInput = document.querySelector('#svg-resolution');
   const status = document.querySelector('#svg-status');
-  const submitButton = form.querySelector('button[type="submit"]');
   const previewPanel = document.querySelector('#svg-preview');
   const previewImage = document.querySelector('#svg-preview-image');
   const copyButton = document.querySelector('#svg-copy');
@@ -18,6 +17,8 @@
   ];
   let preview;
   let revision = 0;
+  let previewTimer;
+  let renderQueue = Promise.resolve();
 
   function decodeSvgSource(source) {
     const quoted = /^(["'])([\s\S]*)\1$/.exec(source);
@@ -133,6 +134,7 @@
 
   function resetPreview() {
     revision++;
+    clearTimeout(previewTimer);
     status.textContent = '';
     if (!preview) return;
 
@@ -141,6 +143,43 @@
     downloadLink.removeAttribute('href');
     URL.revokeObjectURL(preview.url);
     preview = undefined;
+  }
+
+  function schedulePreview() {
+    resetPreview();
+    const source = sourceInput.value.trim();
+    if (!source) return;
+
+    const currentRevision = revision;
+    status.textContent = '正在生成预览…';
+    previewTimer = setTimeout(() => {
+      // Avoid allocating multiple high-resolution canvases during rapid edits.
+      renderQueue = renderQueue.then(() => {
+        if (currentRevision === revision) return updatePreview(source, currentRevision);
+      });
+    }, 150);
+  }
+
+  async function updatePreview(source, currentRevision) {
+    const format = formatInput.value;
+    const basename = fileInput.files[0]?.name.replace(/\.svg$/i, '') || 'image';
+    try {
+      const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
+      const { blob, width, height } = await convert(source, mimeType, Number(resolutionInput.value));
+      if (currentRevision !== revision) return;
+
+      preview = { blob, width, height, url: URL.createObjectURL(blob) };
+      previewImage.src = preview.url;
+      downloadLink.href = preview.url;
+      downloadLink.download = `${basename}.${format}`;
+      previewPanel.hidden = false;
+      status.textContent = `已生成 ${width} × ${height} 像素的 ${format.toUpperCase()} 图片。`;
+    } catch (error) {
+      if (currentRevision !== revision) return;
+      status.textContent = error instanceof Error && !(error instanceof DOMException)
+        ? error.message
+        : '无法渲染 SVG，请检查源码后重试。';
+    }
   }
 
   async function pngForClipboard({ blob, width, height }) {
@@ -183,7 +222,8 @@
       const source = await file.text();
       if (fileInput.files[0] !== file) return;
       sourceInput.value = source;
-      status.textContent = source.trim() ? '' : '文件为空，请重新选择。';
+      schedulePreview();
+      if (!source.trim()) status.textContent = '文件为空，请重新选择。';
     } catch {
       if (fileInput.files[0] !== file) return;
       fileInput.value = '';
@@ -193,45 +233,11 @@
 
   sourceInput.addEventListener('input', () => {
     fileInput.value = '';
-    resetPreview();
+    schedulePreview();
   });
-  formatInput.addEventListener('change', resetPreview);
-  resolutionInput.addEventListener('change', resetPreview);
+  formatInput.addEventListener('change', schedulePreview);
+  resolutionInput.addEventListener('change', schedulePreview);
 
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const source = sourceInput.value.trim();
-    if (!source) {
-      status.textContent = '请粘贴 SVG 源码、SVG 链接或选择文件。';
-      return;
-    }
-
-    resetPreview();
-    const currentRevision = revision;
-    const format = formatInput.value;
-    const basename = fileInput.files[0]?.name.replace(/\.svg$/i, '') || 'image';
-    submitButton.disabled = true;
-    status.textContent = '正在转换…';
-    try {
-      const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
-      const { blob, width, height } = await convert(source, mimeType, Number(resolutionInput.value));
-      if (currentRevision !== revision) return;
-
-      preview = { blob, width, height, url: URL.createObjectURL(blob) };
-      previewImage.src = preview.url;
-      downloadLink.href = preview.url;
-      downloadLink.download = `${basename}.${format}`;
-      previewPanel.hidden = false;
-      status.textContent = `已生成 ${width} × ${height} 像素的 ${format.toUpperCase()} 图片。`;
-    } catch (error) {
-      if (currentRevision !== revision) return;
-      status.textContent = error instanceof Error && !(error instanceof DOMException)
-        ? error.message
-        : '无法渲染 SVG，请检查源码后重试。';
-    } finally {
-      submitButton.disabled = false;
-    }
-  });
-
-  form.hidden = false;
+  converter.hidden = false;
+  schedulePreview();
 })();
