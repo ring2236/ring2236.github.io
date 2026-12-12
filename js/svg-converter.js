@@ -3,10 +3,15 @@
   const fileInput = document.querySelector('#svg-file');
   const sourceInput = document.querySelector('#svg-source');
   const formatInput = document.querySelector('#svg-format');
+  const resolutionInput = document.querySelector('#svg-resolution');
   const status = document.querySelector('#svg-status');
   const submitButton = form.querySelector('button');
   const svgNamespace = 'http://www.w3.org/2000/svg';
   const pixelsPerUnit = { px: 1, in: 96, cm: 96 / 2.54, mm: 96 / 25.4, q: 96 / 101.6, pt: 96 / 72, pc: 16 };
+  const canvasLimits = [
+    { edge: 8192, pixels: 32 * 1024 * 1024 },
+    { edge: 4096, pixels: 16 * 1024 * 1024 },
+  ];
 
   function decodeSvgSource(source) {
     const quoted = /^(["'])([\s\S]*)\1$/.exec(source);
@@ -48,7 +53,7 @@
     return match ? Number(match[1]) * pixelsPerUnit[(match[2] || 'px').toLowerCase()] : 0;
   }
 
-  function getOutputSize(root, image) {
+  function getSourceSize(root, image) {
     const [,, viewWidth, viewHeight] = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
     let width = toPixels(root.style?.width || root.getAttribute('width') || '');
     let height = toPixels(root.style?.height || root.getAttribute('height') || '');
@@ -58,15 +63,45 @@
       height ||= width / ratio;
     }
 
-    width = Math.max(1, Math.round(width || image.naturalWidth || 300));
-    height = Math.max(1, Math.round(height || image.naturalHeight || 150));
-    if (width > 8192 || height > 8192 || width * height > 16777216) {
-      throw new Error('图片尺寸过大，请缩小 SVG 的宽高后重试。');
+    width ||= image.naturalWidth || 300;
+    height ||= image.naturalHeight || 150;
+    if (!(width * height > 0) || !Number.isFinite(width * height)) {
+      throw new Error('SVG 的宽高无效，请检查源码。');
     }
     return { width, height };
   }
 
-  async function convert(source, mimeType) {
+  function getOutputSize({ width, height }, requestedScale, limit) {
+    const maxScale = Math.min(limit.edge / Math.max(width, height), Math.sqrt(limit.pixels / (width * height)));
+    const scale = Math.min(requestedScale, maxScale);
+    const round = requestedScale < maxScale ? Math.round : Math.floor;
+    return {
+      width: Math.max(1, round(width * scale)),
+      height: Math.max(1, round(height * scale)),
+    };
+  }
+
+  async function renderImage(image, mimeType, { width, height }) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) return null;
+
+      if (mimeType === 'image/jpeg') {
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, width, height);
+      }
+      context.drawImage(image, 0, 0, width, height);
+      return await new Promise(resolve => canvas.toBlob(resolve, mimeType, 0.98));
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+
+  async function convert(source, mimeType, requestedScale) {
     const { root, markup } = readSvg(source);
     const svgUrl = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
     try {
@@ -75,21 +110,16 @@
       image.src = svgUrl;
       await image.decode();
 
-      const { width, height } = getOutputSize(root, image);
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('浏览器无法创建画布，请重试。');
-
-      if (mimeType === 'image/jpeg') {
-        context.fillStyle = '#fff';
-        context.fillRect(0, 0, width, height);
+      const sourceSize = getSourceSize(root, image);
+      let previousSize;
+      for (const limit of canvasLimits) {
+        const size = getOutputSize(sourceSize, requestedScale, limit);
+        if (size.width === previousSize?.width && size.height === previousSize?.height) break;
+        const blob = await renderImage(image, mimeType, size);
+        if (blob?.type === mimeType) return { blob, ...size };
+        previousSize = size;
       }
-      context.drawImage(image, 0, 0, width, height);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, mimeType, 0.92));
-      if (!blob || blob.type !== mimeType) throw new Error('浏览器无法导出所选格式，请重试。');
-      return { blob, width, height };
+      throw new Error('当前浏览器无法导出所选图片，请尝试较低分辨率。');
     } finally {
       URL.revokeObjectURL(svgUrl);
     }
@@ -131,7 +161,7 @@
     status.textContent = '正在转换…';
     try {
       const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
-      const { blob, width, height } = await convert(source, mimeType);
+      const { blob, width, height } = await convert(source, mimeType, Number(resolutionInput.value));
       const downloadUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = downloadUrl;

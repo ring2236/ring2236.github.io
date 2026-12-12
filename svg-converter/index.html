@@ -26,9 +26,18 @@ permalink: /svg-converter/
         <option value="jpg">JPG（白色背景）</option>
       </select>
     </div>
+    <div>
+      <label for="svg-resolution">分辨率</label>
+      <select id="svg-resolution">
+        <option value="Infinity">最高（自动）</option>
+        <option value="4">4 倍</option>
+        <option value="2">2 倍</option>
+        <option value="1">原始尺寸</option>
+      </select>
+    </div>
     <button type="submit">转换并下载</button>
   </div>
   <p id="svg-status" role="status"></p>
 </form>
 
-<script src="{{ '/js/svg-converter.js' | relative_url }}?v=3" defer></script>
+<script src="{{ '/js/svg-converter.js' | relative_url }}?v=4" defer></script>
