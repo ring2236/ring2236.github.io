@@ -75,6 +75,62 @@ p {
   margin: 1em 0;
 }
 
+.svg-converter {
+  max-width: 680px;
+
+  label {
+    display: block;
+    margin-bottom: .25rem;
+  }
+
+  .svg-converter-field {
+    margin-bottom: 1rem;
+  }
+
+  input, textarea, select, button {
+    max-width: 100%;
+    font: inherit;
+    color: inherit;
+  }
+
+  textarea, select, button {
+    border: 1px solid $table-border-color;
+    border-radius: .25rem;
+    padding: .4rem .65rem;
+    background: $background-color;
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    resize: vertical;
+    font-family: $code-font;
+    font-size: $small-font-size;
+  }
+
+  .svg-converter-actions {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: .75rem;
+  }
+
+  button {
+    background: $link-color;
+    color: $white;
+    cursor: pointer;
+
+    &:hover {
+      background: $link-lighten-color;
+    }
+
+    &:disabled {
+      opacity: .6;
+      cursor: default;
+    }
+  }
+}
+
 a {
   color: $link-color;
   text-decoration: none;
