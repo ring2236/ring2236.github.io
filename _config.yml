@@ -30,6 +30,8 @@ navigation:
     url: /tags
   - name: SVG 转图片
     url: /svg-converter/
+  - name: HTML 编辑器
+    url: /fold-studio/
 
 # Pagination
 paginate: 8

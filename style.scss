@@ -468,8 +468,15 @@ img {
   }
 }
 
-.navlist{
-  text-align:center;
+.navlist {
+  text-align: center;
+  text-wrap: balance;
+
+  a {
+    display: inline-block;
+    white-space: nowrap;
+    padding: 4px 0;
+  }
 }
 
 nav {
@@ -747,6 +754,22 @@ nav {
     display: none;
   }
 
+}
+
+// Keep the tool links reachable when the desktop sidebar is shorter than its contents.
+@media screen and (min-width: 1201px) and (max-height: 680px) {
+  .wrapper-sidebar {
+    overflow-y: auto;
+  }
+
+  .site-info {
+    margin-top: 16px;
+  }
+
+  .wrapper-footer-desktop {
+    position: static;
+    margin-top: 18px;
+  }
 }
 
 .wrapper-footer-mobile {
